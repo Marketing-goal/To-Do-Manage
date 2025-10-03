@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do Manager</title>
+<style>
+  body {
+    font-family: sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    background: #f0f2f5;
+  }
+  main {
+    background: #fff;
+    padding: 24px;
+    border-radius: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    max-width: 640px;
+    width: 100%;
+  }
+  h1 { text-align: center; margin-bottom: 1em; }
+  form {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  label { font-size: 0.9em; }
+  input, button {
+    padding: 12px;
+    font-size: 1.05em;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+  }
+  button {
+    cursor: pointer;
+    background: #007bff;
+    color: white;
+    border: none;
+    transition: background 0.2s;
+  }
+  button:hover { background: #0056b3; }
+  .filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .filters button {
+    flex: 1;
+    background: #e9ecef;
+    color: #000;
+  }
+  .filters button.active {
+    background: #007bff;
+    color: #fff;
+  }
+  .search-box { margin-bottom: 20px; }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 12px;
+  }
+  li {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 12px;
+    border-radius: 10px;
+    background: #fafafa;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  li.completed .title {
+    text-decoration: line-through;
+    color: #888;
+  }
+  .task-info {
+    flex: 1;
+    margin-left: 10px;
+  }
+  .title { font-weight: 600; }
+  .due { font-size: 0.8em; color: #555; }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-left: 10px;
+  }
+  .actions button {
+    padding: 6px 8px;
+    font-size: 0.85em;
+    border-radius: 6px;
+  }
+  .clear-completed {
+    margin-top: 20px;
+    width: 100%;
+    background: #dc3545;
+  }
+  .clear-completed:hover {
+    background: #a71d2a;
+  }
+  @media (max-width:480px){
+    .filters{flex-direction:column;}
+    .actions{flex-direction:row;}
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>To-Do Manager</h1>
+  <!-- Task form -->
+  <form id="taskForm">
+    <div>
+      <label for="title">Task Title (required)</label>
+      <input id="title" name="title" required>
+    </div>
+    <div>
+      <label for="category">Category</label>
+      <input id="category" name="category">
+    </div>
+    <div>
+      <label for="due">Due Date</label>
+      <input type="date" id="due" name="due">
+    </div>
+    <button type="submit">Add Task</button>
+  </form>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button type="button" data-filter="all" class="active">All</button>
+    <button type="button" data-filter="active">Active</button>
+    <button type="button" data-filter="completed">Completed</button>
+  </div>
+
+  <!-- Search -->
+  <div class="search-box">
+    <label for="search">Search</label>
+    <input id="search" placeholder="Search by title or category">
+  </div>
+
+  <!-- Task list -->
+  <ul id="taskList"></ul>
+
+  <!-- Clear completed -->
+  <button type="button" class="clear-completed" id="clearCompleted">Clear Completed</button>
+</main>
+
+<script>
+  const form = document.getElementById('taskForm');
+  const titleInput = document.getElementById('title');
+  const categoryInput = document.getElementById('category');
+  const dueInput = document.getElementById('due');
+  const taskList = document.getElementById('taskList');
+  const filterButtons = document.querySelectorAll('.filters button');
+  const searchInput = document.getElementById('search');
+  const clearCompletedBtn = document.getElementById('clearCompleted');
+
+  let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+  let currentFilter = 'all';
+  let searchQuery = '';
+
+  function saveTasks() {
+    localStorage.setItem('tasks', JSON.stringify(tasks));
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = '';
+    let filtered = tasks.filter(t=>{
+      if(currentFilter==='active' && t.completed) return false;
+      if(currentFilter==='completed' && !t.completed) return false;
+      if(searchQuery){
+        let q = searchQuery.toLowerCase();
+        if(!t.title.toLowerCase().includes(q) && !(t.category||'').toLowerCase().includes(q)){
+          return false;
+        }
+      }
+      return true;
+    });
+    filtered.forEach((task, idx)=>{
+      const li = document.createElement('li');
+      if(task.completed) li.classList.add('completed');
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = task.completed;
+      checkbox.addEventListener('change', ()=>{
+        task.completed = checkbox.checked;
+        saveTasks();
+        renderTasks();
+      });
+
+      const info = document.createElement('div');
+      info.className = 'task-info';
+
+      const titleSpan = document.createElement('div');
+      titleSpan.textContent = task.title + (task.category ? ` [${task.category}]` : '');
+      titleSpan.className = 'title';
+      info.appendChild(titleSpan);
+
+      if(task.due){
+        const dueSpan = document.createElement('div');
+        dueSpan.textContent = 'Due: ' + task.due;
+        dueSpan.className = 'due';
+        info.appendChild(dueSpan);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      const editBtn = document.createElement('button');
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', ()=>{
+        // Replace task info with edit inputs
+        info.innerHTML = '';
+        const titleEdit = document.createElement('input');
+        titleEdit.value = task.title;
+        const catEdit = document.createElement('input');
+        catEdit.value = task.category || '';
+        info.appendChild(titleEdit);
+        info.appendChild(catEdit);
+        const saveBtn = document.createElement('button');
+        saveBtn.textContent = 'Save';
+        saveBtn.addEventListener('click', ()=>{
+          const newTitle = titleEdit.value.trim();
+          if(!newTitle) return;
+          task.title = newTitle;
+          task.category = catEdit.value.trim();
+          saveTasks();
+          renderTasks();
+        });
+        const cancelBtn = document.createElement('button');
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', renderTasks);
+        actions.innerHTML = '';
+        actions.appendChild(saveBtn);
+        actions.appendChild(cancelBtn);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', ()=>{
+        tasks.splice(idx,1);
+        saveTasks();
+        renderTasks();
+      });
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+
+      li.appendChild(checkbox);
+      li.appendChild(info);
+      li.appendChild(actions);
+      taskList.appendChild(li);
+    });
+  }
+
+  form.addEventListener('submit', e=>{
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    if(!title) return;
+    tasks.push({
+      title,
+      category: categoryInput.value.trim(),
+      due: dueInput.value,
+      completed: false
+    });
+    saveTasks();
+    titleInput.value='';
+    categoryInput.value='';
+    dueInput.value='';
+    renderTasks();
+  });
+
+  filterButtons.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      filterButtons.forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      renderTasks();
+    });
+  });
+
+  searchInput.addEventListener('input', ()=>{
+    searchQuery = searchInput.value.trim();
+    renderTasks();
+  });
+
+  clearCompletedBtn.addEventListener('click', ()=>{
+    tasks = tasks.filter(t=>!t.completed);
+    saveTasks();
+    renderTasks();
+  });
+
+  renderTasks();
+</script>
+</body>
+</html>
